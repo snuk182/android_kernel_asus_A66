@@ -1346,9 +1346,13 @@ static void msm_fb_imageblit(struct fb_info *info, const struct fb_image *image)
 static int msm_fb_blank(int blank_mode, struct fb_info *info)
 {
 	struct msm_fb_data_type *mfd = (struct msm_fb_data_type *)info->par;
+	int ret;
 
 	if (blank_mode == FB_BLANK_POWERDOWN) {
 		struct fb_event event;
+		/* replaces the early-suspend flag: the system screen is going off */
+		if (info->node == 0)
+			g_earlySuspend = true;
 		event.info = info;
 		event.data = &blank_mode;
 		fb_notifier_call_chain(FB_EVENT_BLANK, &event);
@@ -1374,7 +1378,17 @@ static int msm_fb_blank(int blank_mode, struct fb_info *info)
 		} else
 			mfd->suspend.panel_power_state = MDP_PANEL_POWER_OFF;
 	}
-	return msm_fb_blank_sub(blank_mode, info, mfd->op_enable);
+	ret = msm_fb_blank_sub(blank_mode, info, mfd->op_enable);
+	/* the panel is back on: tell the fb notifier chain (the 'late resume' event) */
+	if (!ret && blank_mode == FB_BLANK_UNBLANK) {
+		struct fb_event event;
+		if (info->node == 0)
+			g_earlySuspend = false;
+		event.info = info;
+		event.data = &blank_mode;
+		fb_notifier_call_chain(FB_EVENT_BLANK, &event);
+	}
+	return ret;
 }
 
 static int msm_fb_set_lut(struct fb_cmap *cmap, struct fb_info *info)
