@@ -9,7 +9,6 @@
 #ifdef CONFIG_EEPROM_NUVOTON
 #include <linux/microp_notify.h>
 #include <linux/microp_api.h>
-#include <linux/fb.h>
 #endif /*CONFIG_EEPROM_NUVOTON */
 #include <linux/platform_device.h>
 #include <linux/slab.h>
@@ -3179,33 +3178,6 @@ static irqreturn_t asus_bat_phone_bat_low_handler(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
-/*
- * SW gauge suspend/resume. Formerly register_early_suspend(); now driven by the
- * framebuffer blank notifier (screen off -> dockSuspend, screen on -> forceResume).
- */
-static int asus_bat_fb_cb(struct notifier_block *nb, unsigned long event, void *data)
-{
-	struct fb_event *evdata = data;
-	int *blank;
-
-	if (event != FB_EVENT_BLANK || !evdata || !evdata->data || !evdata->info ||
-	    evdata->info->node != 0 || !loService)
-		return NOTIFY_DONE;
-
-	blank = evdata->data;
-	if (*blank == FB_BLANK_POWERDOWN) {
-		loService->dockSuspend(loService);
-	} else if (*blank == FB_BLANK_UNBLANK) {
-		printk("[BAT]late_resume\r\n");
-		loService->forceResume(loService, 0);
-	}
-	return NOTIFY_OK;
-}
-
-static struct notifier_block asus_bat_fb_nb = {
-	.notifier_call = asus_bat_fb_cb,
-};
-
 static int asus_bat_probe(struct platform_device *pdev)
 {
 	int err;
@@ -3329,10 +3301,6 @@ printk("!!!!! loService.forceResume = %p\n", loService->forceResume);
     //Eason Calculate Cap after judge BatLow---
     
 	asus_bat_create_bat_proc_file();
-
-//ASUS BSP+++  Eason_Chang  SW gauge resume
-    fb_register_client(&asus_bat_fb_nb);
-//ASUS BSP---  Eason_Chang  SW gauge resume
 
 //ASUS BSP Eason Chang coincell+++
     pm8xxx_coincell_chg_config(&bat_chg_config);

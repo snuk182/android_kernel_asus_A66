@@ -61,7 +61,6 @@
 #include <linux/microp_pin_def.h>
 #include <linux/microp.h>
 #include <linux/fs.h>
-#include <linux/fb.h>
 #include <linux/mutex.h>
 #ifdef CONFIG_ASUSEC
 #include <linux/asus_ec_info.h>
@@ -493,68 +492,6 @@ static void msm_otg_late_resume_work(struct work_struct *w)
 	
 	
 }
-
-/*
- * Station (pad mode) power management. This used to hang off
- * register_early_suspend(); newer kernels have no early-suspend, so it is now
- * driven by the framebuffer blank notifier (see msm_fb_blank()).
- */
-static void usb_pad_hub_early_suspend(void)
-{
-	struct msm_otg *motg = the_msm_otg;
-	struct usb_phy *phy = &motg->phy;
-
-	if (g_host_mode && AX_MicroP_IsP01Connected() && hdmi_exist()) {
-		dev_info(phy->dev, "%s()+++\n", __func__);
-		wake_lock_timeout(&early_suspend_wlock, 5 * HZ);
-		cancel_work_sync(&late_resume_work);
-		queue_delayed_work_on(0, early_suspend_delay_wq, &early_suspend_delay_work, 4 * HZ);
-		dev_info(phy->dev, "%s()---\n", __func__);
-	}
-}
-
-static void usb_pad_hub_late_resume(void)
-{
-	struct msm_otg *motg = the_msm_otg;
-	struct usb_phy *phy = &motg->phy;
-
-	if (g_host_mode && AX_MicroP_IsP01Connected() && hdmi_exist()) {
-		dev_info(phy->dev, "%s()+++\n", __func__);
-		cancel_delayed_work_sync(&early_suspend_delay_work);
-		if (g_suspend_delay_work_run) {
-			queue_work(system_nrt_wq, &late_resume_work);
-			g_suspend_delay_work_run = 0;
-		}
-
-		msm_otg_set_pad_hub_power(1);
-		msm_otg_set_pad_camera_power(1);
-#ifdef CONFIG_ASUSEC
-		asusec_sus_res_callback(1);
-#endif
-		dev_info(phy->dev, "%s()---\n", __func__);
-	}
-}
-
-static int usb_pad_hub_fb_cb(struct notifier_block *nb, unsigned long event, void *data)
-{
-	struct fb_event *evdata = data;
-	int *blank;
-
-	if (event != FB_EVENT_BLANK || !evdata || !evdata->data || !evdata->info ||
-	    evdata->info->node != 0 || !the_msm_otg)
-		return NOTIFY_DONE;
-
-	blank = evdata->data;
-	if (*blank == FB_BLANK_POWERDOWN)
-		usb_pad_hub_early_suspend();
-	else if (*blank == FB_BLANK_UNBLANK)
-		usb_pad_hub_late_resume();
-	return NOTIFY_OK;
-}
-
-static struct notifier_block usb_pad_hub_fb_nb = {
-	.notifier_call = usb_pad_hub_fb_cb,
-};
 //ASUS_BSP--- BennyCheng "usb host porting for pad mode"
 
 static struct regulator *hsusb_3p3;
@@ -4879,7 +4816,6 @@ static int __init msm_otg_probe(struct platform_device *pdev)
 
 	motg->otg_mode = USB_AUTO;
 	register_microp_notifier(&usb_otg_microp_notifier);
-	fb_register_client(&usb_pad_hub_fb_nb);
 
 	//ASUS_BSP--- BennyCheng "usb host porting for pad mode"
 
@@ -5085,7 +5021,6 @@ static int __devexit msm_otg_remove(struct platform_device *pdev)
 	msm_otg_proc_cleanup();
 	//ASUS_BSP--- BennyCheng "add proc debug files"
 
-	fb_unregister_client(&usb_pad_hub_fb_nb);
 	//ASUS_BSP+++ BennyCheng "usb host porting for pad mode"
 	cancel_delayed_work_sync(&early_suspend_delay_work);
 	cancel_delayed_work_sync(&microp_cb_delay_work);
