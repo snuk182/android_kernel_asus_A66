@@ -5487,9 +5487,14 @@ void hdd_exchange_version_and_caps(hdd_context_t *pHddCtx)
                 1 -> (1.1)Mainline Build
                 2->(1.04) Stability Build
        */
-      if (((versionReported.major>0) || (versionReported.minor>1) || 
+      /* A66: minor 2 is the 1.04 stability branch (stock A66 Riva fw is
+         WCNSS WLAN 1.2.2.26), which has no capability exchange: sending it
+         times out (WDI_FEATURE_CAPS_EXCHANGE_RESP), hdd_open_adapter fails
+         and the WCNSS SSR that follows reboots the phone. */
+      if (((versionReported.major>0) || (versionReported.minor>1) ||
          ((versionReported.minor>=1) && (versionReported.version>=1)))
-         && ((versionReported.major == 1) && (versionReported.minor >= 1)))
+         && ((versionReported.major == 1) && (versionReported.minor >= 1))
+         && (versionReported.minor != 2))
          fwFeatCapsMsgSupported = 1;
  
       if (fwFeatCapsMsgSupported)

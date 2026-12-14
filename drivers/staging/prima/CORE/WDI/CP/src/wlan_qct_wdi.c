@@ -20062,6 +20062,45 @@ WDI_SendMsg
   pWDICtx->pfncRspCB           = pRspCb;
   pWDICtx->wdiExpectedResponse = wdiExpectedResponse;
 
+#ifdef WLAN_HAL_RIVA_1_2_LAYOUT
+  /* A66: Riva firmware 1.2.x predates the multi-session HAL fields that
+     newer prima appends to these requests (bssIdx, and for NS offload also
+     slotIndex). Strip them from the wire length so the message sizes match
+     what the stock 3.1.8.19 driver sends; the payload layout is otherwise
+     identical. */
+  if (usSendSize >= sizeof(tHalMsgHeader))
+  {
+    tHalMsgHeader halHdr;
+    wpt_uint32    trim = 0;
+
+    wpalMemoryCopy(&halHdr, pSendBuffer, sizeof(halHdr));
+    switch (halHdr.msgType)
+    {
+      case WLAN_HAL_EXIT_BMPS_REQ:
+      case WLAN_HAL_ENTER_UAPSD_REQ:
+      case WLAN_HAL_KEEP_ALIVE_REQ:
+      case WLAN_HAL_DEL_WOWL_BCAST_PTRN:
+      case WLAN_HAL_ENTER_WOWL_REQ:
+      case WLAN_HAL_CLEAR_PACKET_FILTER_REQ:
+      case WLAN_HAL_ADD_WOWL_BCAST_PTRN:
+      case WLAN_HAL_8023_MULTICAST_LIST_REQ:
+        trim = 1;                   /* bssIdx */
+        break;
+      case WLAN_HAL_HOST_OFFLOAD_REQ:
+        trim = 1 + 4;               /* NS offload bssIdx + slotIndex */
+        break;
+      default:
+        break;
+    }
+    if (trim && usSendSize > sizeof(tHalMsgHeader) + trim)
+    {
+      usSendSize    -= trim;
+      halHdr.msgLen  = usSendSize;
+      wpalMemoryCopy(pSendBuffer, &halHdr, sizeof(halHdr));
+    }
+  }
+#endif
+
    /*-----------------------------------------------------------------------
      Call the CTS to send this message over - free message afterwards
      - notify transport failure

@@ -685,8 +685,18 @@ EXPORT_SYMBOL(wcnss_get_wlan_config);
 
 int wcnss_device_ready(void)
 {
-	if (penv && penv->pdev && penv->nv_downloaded &&
-	    !wcnss_device_is_shutdown())
+	if (!penv || !penv->pdev || wcnss_device_is_shutdown())
+		return 0;
+	if (penv->nv_downloaded)
+		return 1;
+	/*
+	 * The stock A66 Riva firmware (rel_1.5, 2013) has no WCNSS_CTRL SMD
+	 * channel, so the version/NV-download handshake never happens and
+	 * nv_downloaded stays 0. prima loads the NV itself (vos_nvitem.c) in
+	 * that case, so treat the core as ready once WLAN_CTRL is up and
+	 * WCNSS_CTRL was never opened.
+	 */
+	if (penv->smd_channel_ready && !penv->smd_ch)
 		return 1;
 	return 0;
 }

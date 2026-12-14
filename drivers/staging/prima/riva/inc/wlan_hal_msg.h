@@ -1235,6 +1235,13 @@ typedef PACKED_PRE struct PACKED_POST
     /*Short GI support for 20Mhz packets*/
     tANI_U8 fShortGI20Mhz;
 
+#ifdef WLAN_HAL_RIVA_1_2_LAYOUT
+    /* Riva firmware 1.2.x (A66 stock, HAL 1.04 branch) expects the rates
+       here, right after fShortGI20Mhz, and no trailing reserved byte
+       (105 bytes total). */
+    tSirSupportedRates supportedRates;
+#endif
+
     /*Robust Management Frame (RMF) enabled/disabled*/
     tANI_U8 rmfEnabled;
 
@@ -1282,11 +1289,13 @@ typedef PACKED_PRE struct PACKED_POST
 
     tANI_U8  p2pCapableSta;
 
+#ifndef WLAN_HAL_RIVA_1_2_LAYOUT
     /*Reserved to align next field on a dword boundary*/
     tANI_U8  reserved;
 
     /*These rates are the intersection of peer and self capabilities.*/
     tSirSupportedRates supportedRates;
+#endif
 
 } tConfigStaParams, *tpConfigStaParams;
 
@@ -1691,6 +1700,12 @@ typedef PACKED_PRE struct PACKED_POST
     /*Reserved to align next field on a dword boundary*/
     tANI_U8 reserved;
 
+#ifdef WLAN_HAL_RIVA_1_2_LAYOUT
+    /* Riva firmware 1.2.x expects the STA context here (offset 36),
+       not at the end of the message. */
+    tConfigStaParams staContext;
+#endif
+
     /*SSID of the BSS*/
     tSirMacSSid ssId;
 
@@ -1761,7 +1776,9 @@ typedef PACKED_PRE struct PACKED_POST
       Add a STA entry for "itself" -
       On AP  - Add the AP itself in an "STA context"
       On STA - Add the AP to which this STA is joining in an "STA context" */
+#ifndef WLAN_HAL_RIVA_1_2_LAYOUT
     tConfigStaParams staContext;
+#endif
 } tConfigBssParams, * tpConfigBssParams;
 
 

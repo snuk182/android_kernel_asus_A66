@@ -129,7 +129,7 @@ const sHalNv nvDefaults =
                 {1400},    // HAL_PHY_RATE_MCS_1NSS_MM_SG_CB_135_MBPS,
                 {1300},    // HAL_PHY_RATE_MCS_1NSS_MM_SG_CB_150_MBPS,
 
-#ifdef WLAN_FEATURE_11AC
+#ifdef WLAN_NV_11AC_RATES
                 //11AC rates
                //11A duplicate 80MHz Rates
                 {1700},    // HAL_PHY_RATE_11AC_DUP_6_MBPS,

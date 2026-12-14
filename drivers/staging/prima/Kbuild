@@ -536,6 +536,24 @@ CDEFINES +=	-DWLAN_DEBUG \
 		-DDEBUG
 endif
 
+# A66: keep the pre-11ac NV rate table (WLAN_NV_11AC_RATES off, see
+# riva/inc/wlan_nv.h). The Riva (WCN3660, stock fw rel_1.5) has no 11ac; with
+# 11ac rates sizeof(nvEFSTable_t) is 29776 and the stock 28456-byte
+# WCNSS_qcom_wlan_nv.bin is rejected ("Size mismatch INVALID NV FILE").
+# WLAN_FEATURE_11AC itself stays on: parts of HDD do not build without it.
+CDEFINES += -DWLAN_NV_NO_11AC_RATES
+
+# A66: the stock Riva firmware (WLAN 1.2.2.x, HAL 1.04 branch) uses the old
+# ConfigSta/ConfigBSS layouts (supportedRates after fShortGI20Mhz, staContext
+# right after currentExtChannel; 105/461 bytes). With the HAL 1.4 layout the
+# firmware rejects ConfigBSS ("Config BSS RSP failed") and association fails.
+# See riva/inc/wlan_hal_msg.h. Layout recovered from stock prima_wlan.ko 3.1.8.19.
+CDEFINES += -DWLAN_HAL_RIVA_1_2_LAYOUT
+
+# A66 bring-up: compile in VOS_TRACE/hddLog so FATAL/ERROR traces (default
+# per-module mask) reach dmesg; without this prima fails silently.
+CDEFINES += -DWLAN_DEBUG
+
 ifeq ($(CONFIG_SLUB_DEBUG_ON),y)
 CDEFINES += -DTIMER_MANAGER
 CDEFINES += -DMEMORY_DEBUG

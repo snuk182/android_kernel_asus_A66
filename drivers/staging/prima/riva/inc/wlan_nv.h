@@ -27,6 +27,17 @@
 #include "halLegacyPalTypes.h"
 #include "halCompiler.h"
 
+/*
+ * WLAN_NV_11AC_RATES controls only the 11ac entries of the NV rate tables
+ * (eHalPhyRates -> tRateGroupPwr -> sHalNv). It follows WLAN_FEATURE_11AC
+ * unless WLAN_NV_NO_11AC_RATES is set: the A66 Riva firmware (rel_1.5) and
+ * its stock WCNSS_qcom_wlan_nv.bin use the pre-11ac layout (28456 bytes),
+ * and vos_nv_getNVBuffer() hands sHalNv to the firmware verbatim.
+ */
+#if defined(WLAN_FEATURE_11AC) && !defined(WLAN_NV_NO_11AC_RATES)
+#define WLAN_NV_11AC_RATES
+#endif
+
 //From HAL/inc/halNv.h
 typedef enum
 {
@@ -521,7 +532,7 @@ typedef enum
     HAL_PHY_RATE_MCS_1NSS_MM_SG_CB_135_MBPS,
     HAL_PHY_RATE_MCS_1NSS_MM_SG_CB_150_MBPS,
 
-#ifdef WLAN_FEATURE_11AC
+#ifdef WLAN_NV_11AC_RATES
     /*11A duplicate 80MHz Rates*/
     HAL_PHY_RATE_11AC_DUP_6_MBPS,
     HAL_PHY_RATE_11AC_DUP_9_MBPS,
